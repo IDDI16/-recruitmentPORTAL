@@ -3,6 +3,7 @@
 use App\Http\Controllers\AUTHcontroller;
 use App\Models\Recruit;
 use App\Http\Controllers\DEL_UPcontroller;
+use App\Http\Controllers\auth\PasswordRecoverController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -43,6 +44,22 @@ Route::delete('/delete/{DELETE_ID}',[DEL_UPcontroller::class,'user_delete']);
 //////////////////// *********************** 1. edit FROM THE DATABASE  ***********************
  Route::GET('/showselected_edit/{GRABDATA_ID}',[DEL_UPcontroller::class,'show_selected_editfunct']); 
  Route::PUT('/showselected_updated/{GRABDATA_ID}', [DEL_UPcontroller::class,'show_selected_updatefunct']);
+
+
+ //////////////// render forgot password page /////////////////////////////
+ Route::get('/forgot' , [PasswordRecoverController::class , 'index']);
+
+ Route::post('/sendlink' , [PasswordRecoverController::class , 'sendLink']);
+
+
+ // passowrd reset
+
+ Route::get('/password-reset/{token}' , [PasswordRecoverController::class , 'reset'])->name('password.reset');
+
+//update passowrd route 
+Route::post('/update' , [PasswordRecoverController::class , 'updatepassword']);
+ 
+ 
 
 
  ?>
