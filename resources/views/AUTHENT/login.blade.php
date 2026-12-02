@@ -281,7 +281,7 @@
 
         <!-- Optional link to REGISTRATION -->
         <div class="login-redirect">
-    you don't  have an account? <a href="/registerUSER">create an account hahahahahaha</a>
+    you don't  have an account? <a href="/registerUSER">create an account</a>
       <p>i forgot password <a href="/forgot">recover</a></p>
         </div>
       
