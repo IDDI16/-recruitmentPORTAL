@@ -7,6 +7,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: recruitment-portal-deployment
   cancel-in-progress: false
@@ -17,9 +20,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # 1. Download Laravel project from GitHub
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
+      # 2. Configure PHP
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -27,21 +32,26 @@ jobs:
           extensions: mbstring, bcmath, ctype, curl, dom, fileinfo, gd, mysql, xml
           coverage: none
 
+      # 3. Install PHP dependencies
       - name: Install Composer dependencies
         run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
+      # 4. Configure Node.js
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
 
+      # 5. Install frontend dependencies
       - name: Install frontend dependencies
         run: npm ci
 
+      # 6. Build frontend assets
       - name: Build frontend assets
         run: npm run build
 
+      # 7. Configure SSH
       - name: Configure SSH
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -49,12 +59,29 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
+
           ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null
 
+      # 8. Test SSH connection to VPS
+      - name: Test VPS SSH connection
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "echo 'SSH connection successful!'"
+
+      # 9. Deploy Laravel application
       - name: Deploy Laravel application
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -62,6 +89,7 @@ jobs:
           VPS_PATH: ${{ secrets.VPS_PATH }}
         run: |
           rsync -rltz --human-readable \
+            -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='node_modules/' \
@@ -72,14 +100,20 @@ jobs:
             --exclude='database/database.sqlite' \
             ./ "$VPS_USER@$VPS_HOST:$VPS_PATH/"
 
+      # 10. Refresh Laravel caches
       - name: Refresh Laravel caches
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PATH: ${{ secrets.VPS_PATH }}
         run: |
-          ssh "$VPS_USER@$VPS_HOST" \
+          ssh -i "$HOME/.ssh/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
             "cd '$VPS_PATH' && php artisan config:clear && php artisan view:clear && php artisan config:cache && php artisan view:cache"
 
+      # 11. Deployment completed
       - name: Deployment completed
         run: echo "Laravel deployment completed successfully!"
